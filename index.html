@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ระบบบันทึกงาน PR</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Prompt', sans-serif;
+            background-color: #f3f4f6;
+            overflow: hidden;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .loader {
+            border-top-color: #3b82f6;
+            -webkit-animation: spinner 1.5s linear infinite;
+            animation: spinner 1.5s linear infinite;
+        }
+
+        @keyframes spinner {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* สไตล์สำหรับ Admin Tab */
+        .admin-tab-active {
+            border-bottom: 2px solid #3b82f6;
+            color: #1d4ed8;
+            font-weight: 600;
+        }
+
+        .admin-tab-inactive {
+            color: #6b7280;
+        }
+
+        .admin-tab-inactive:hover {
+            color: #374151;
+        }
+    </style>
+</head>
+
+<body class="p-2 md:p-4 flex flex-col h-screen relative">
+
+    <!-- ปุ่มเข้าโหมดแอดมิน มุมขวาบน -->
+    <button onclick="window.openLoginModal()"
+        class="absolute top-2 right-2 md:top-4 md:right-4 bg-gray-800 hover:bg-gray-900 text-white text-xs px-3 py-1.5 rounded-lg shadow z-40 flex items-center transition">
+        ⚙️ จัดการระบบ
+    </button>
+
+    <div class="max-w-7xl mx-auto w-full h-full flex flex-col gap-4 pt-8 md:pt-0">
+
+        <!-- ==============================
+             ส่วนบน: ฟอร์ม(ซ้าย) และ ตารางเวร(ขวา)
+             ============================== -->
+        <div class="flex flex-col lg:flex-row gap-4 flex-none h-[50%] lg:h-[45%]">
+
+            <!-- 1. คอลัมน์ซ้าย: ฟอร์มบันทึก -->
+            <div
+                class="bg-white rounded-xl shadow-md p-4 md:p-5 border-t-4 border-blue-500 w-full lg:w-1/3 flex flex-col h-full">
+                <h2 class="text-lg font-bold mb-3 text-gray-800 flex-none">📝 บันทึกผลงาน PR</h2>
+                <div class="overflow-y-auto pr-2 flex-1">
+                    <form id="prForm" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อพนักงาน</label>
+                            <select id="empName" required
+                                class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-blue-500 focus:border-blue-500 bg-white">
+                                <option value="" disabled selected>-- กำลังเชื่อมต่อฐานข้อมูล... --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1.5">ประเภทผลงาน</label>
+                            <div class="flex space-x-6 bg-gray-50 p-2 rounded-lg border border-gray-200">
+                                <label class="flex items-center cursor-pointer">
+                                    <input type="radio" name="prType" value="โพสต์ทั่วไป" checked
+                                        class="w-4 h-4 text-blue-600 border-gray-300 focus:ring-blue-500">
+                                    <span class="ml-2 text-sm text-gray-700 font-medium">📝 โพสต์ทั่วไป</span>
+                                </label>
+                                <label class="flex items-center cursor-pointer">
+                                    <input type="radio" name="prType" value="ไลฟ์สด"
+                                        class="w-4 h-4 text-red-600 border-gray-300 focus:ring-red-500">
+                                    <span class="ml-2 text-sm text-gray-700 font-medium">🎥 ไลฟ์สด</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">ลิงก์โพสต์ PR</label>
+                            <input type="url" id="prLink" required placeholder="https://..."
+                                class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <button type="submit" id="submitBtn"
+                            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 rounded-lg transition duration-200 flex justify-center items-center">
+                            <span>บันทึกข้อมูล</span>
+                        </button>
+                        <div id="statusMsg" class="mt-2 text-sm text-center font-medium hidden"></div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- 2. คอลัมน์ขวา: ตารางเวรและยอดวันนี้ -->
+            <div
+                class="bg-white rounded-xl shadow-md p-4 md:p-5 border-t-4 border-purple-500 w-full lg:w-2/3 flex flex-col h-full relative">
+                <div class="flex justify-between items-center mb-2 flex-none">
+                    <h2 class="text-lg font-bold text-gray-800 flex items-center">
+                        📊 ตารางเวรและยอดวันนี้
+                        <div id="realtimeIndicator" class="ml-2 w-2 h-2 bg-red-500 rounded-full animate-pulse hidden"
+                            title="Real-time Active"></div>
+                    </h2>
+                    <span id="currentDay"
+                        class="text-xs bg-purple-100 text-purple-800 py-1 px-2 rounded-full font-medium"></span>
+                </div>
+                <div class="text-xs text-gray-500 mb-3 bg-gray-50 p-2 rounded border border-gray-100 flex-none">
+                    🎯 เป้าหมายแผนก: <span class="font-bold text-blue-600">6 โพสต์/วัน</span>
+                    <span class="text-gray-400 ml-1">(หารเฉลี่ยให้คนมาทำงานอัตโนมัติ / ไลฟ์สดนับแยก)</span>
+                </div>
+
+                <div id="rosterContainer" class="overflow-y-auto pr-2 flex-1 space-y-3 pb-2">
+                    <div
+                        class="text-center text-gray-400 py-4 loader mx-auto w-6 h-6 border-4 border-gray-200 rounded-full">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==============================
+             ส่วนล่าง: ประวัติการโพสต์
+             ============================== -->
+        <div class="bg-white rounded-xl shadow-md p-4 md:p-5 border-t-4 border-green-500 flex-1 flex flex-col min-h-0">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-3 flex-none gap-3">
+                <h2 class="text-lg font-bold text-gray-800">🕒 ประวัติการโพสต์</h2>
+
+                <div class="flex items-center space-x-2 bg-gray-50 p-1.5 rounded-lg border border-gray-200">
+                    <span class="text-sm font-medium text-gray-600 ml-1">เลือกวันที่:</span>
+                    <input type="date" id="historyDateFilter"
+                        class="border border-gray-300 rounded px-2 py-1 text-sm focus:ring-blue-500 focus:border-blue-500 bg-white"
+                        onchange="window.loadHistoryData()">
+                </div>
+            </div>
+
+            <div class="overflow-y-auto flex-1 border rounded-lg relative">
+                <table class="w-full text-sm text-left text-gray-500">
+                    <thead class="text-xs text-gray-700 uppercase bg-gray-100 sticky top-0 z-10 shadow-sm">
+                        <tr>
+                            <th class="px-3 py-2.5 w-24">เวลา</th>
+                            <th class="px-3 py-2.5">ชื่อ/แผนก</th>
+                            <th class="px-3 py-2.5 w-24">ประเภท</th>
+                            <th class="px-3 py-2.5 w-32">ลิงก์</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTable" class="divide-y divide-gray-100 bg-white">
+                        <tr>
+                            <td colspan="4" class="px-4 py-8 text-center">
+                                <div class="loader mx-auto w-8 h-8 border-4 border-gray-200 rounded-full"></div>
+                                <p class="mt-2 text-gray-500 text-sm">กำลังเชื่อมต่อฐานข้อมูล...</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ปุ่มลอยดูตารางวันหยุด -->
+    <button onclick="document.getElementById('weeklyRosterCard').classList.remove('hidden')"
+        class="fixed bottom-4 right-4 bg-indigo-600 hover:bg-indigo-700 text-white p-3 rounded-full shadow-lg transition-transform hover:scale-105 z-40"
+        title="ดูตารางวันหยุด">
+        📅
+    </button>
+
+    <!-- ==============================
+         MODALS (หน้าต่างป๊อปอัพต่างๆ)
+         ============================== -->
+
+    <!-- 1. ตารางวันหยุดประจำสัปดาห์ -->
+    <div id="weeklyRosterCard"
+        class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md border-t-4 border-indigo-500">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-bold text-gray-800">📅 วันหยุดประจำสัปดาห์</h2>
+                <button onclick="document.getElementById('weeklyRosterCard').classList.add('hidden')"
+                    class="text-gray-400 hover:text-gray-700 p-1 bg-gray-100 rounded-full w-8 h-8 flex items-center justify-center">✕</button>
+            </div>
+            <div id="weeklyRosterContainer" class="space-y-2 text-sm text-gray-700 max-h-[60vh] overflow-y-auto pr-1">
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Modal เข้าสู่ระบบแอดมิน -->
+    <div id="loginModal"
+        class="hidden fixed inset-0 bg-black bg-opacity-60 z-[60] flex items-center justify-center p-4 backdrop-blur-sm">
+        <div
+            class="bg-white rounded-xl shadow-2xl p-6 w-full max-w-sm border-t-4 border-gray-800 transform transition-all scale-100">
+            <div class="flex justify-between items-center mb-5">
+                <h2 class="text-xl font-bold text-gray-800">🔒 เข้าสู่ระบบแอดมิน</h2>
+                <button onclick="window.closeLoginModal()"
+                    class="text-gray-400 hover:text-gray-700 bg-gray-100 rounded-full w-8 h-8 flex items-center justify-center">✕</button>
+            </div>
+            <form onsubmit="window.attemptLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">User ID</label>
+                    <input type="text" id="adminUser" required
+                        class="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-gray-800 focus:border-gray-800"
+                        placeholder="ใส่รหัสผู้ใช้">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                    <input type="password" id="adminPass" required
+                        class="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-gray-800 focus:border-gray-800"
+                        placeholder="ใส่รหัสผ่าน">
+                </div>
+                <div id="loginError" class="text-red-500 text-sm hidden text-center font-medium bg-red-50 py-2 rounded">
+                    รหัสผู้ใช้หรือรหัสผ่านไม่ถูกต้อง!</div>
+                <button type="submit"
+                    class="w-full bg-gray-800 hover:bg-gray-900 text-white font-medium py-2.5 rounded-lg transition duration-200">เข้าสู่ระบบ</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. Modal ระบบจัดการ (Admin Dashboard) -->
+    <div id="adminModal"
+        class="hidden fixed inset-0 bg-black bg-opacity-60 z-[60] flex items-center justify-center p-4 backdrop-blur-sm">
+        <div
+            class="bg-white rounded-xl shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col border-t-4 border-gray-800 overflow-hidden">
+
+            <!-- Header Admin -->
+            <div class="bg-gray-50 px-6 py-4 flex justify-between items-center border-b flex-none">
+                <h2 class="text-xl font-bold text-gray-800">⚙️ ระบบจัดการข้อมูล</h2>
+                <button onclick="window.closeAdminModal()"
+                    class="text-gray-500 hover:bg-gray-200 bg-gray-100 rounded-full px-3 py-1 text-sm font-medium transition">ปิดหน้าต่าง
+                    ✕</button>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex border-b px-6 flex-none">
+                <button onclick="window.switchAdminTab('empTab')" id="tabBtn_empTab"
+                    class="py-3 px-4 text-sm focus:outline-none admin-tab-active">👥 จัดการพนักงาน</button>
+                <button onclick="window.switchAdminTab('prTab')" id="tabBtn_prTab"
+                    class="py-3 px-4 text-sm focus:outline-none admin-tab-inactive">🗑️ จัดการข้อมูล PR</button>
+            </div>
+
+            <!-- Content Area -->
+            <div class="flex-1 overflow-hidden relative bg-gray-50">
+
+                <!-- Tab 1: จัดการพนักงาน -->
+                <div id="content_empTab" class="absolute inset-0 p-6 overflow-y-auto flex flex-col md:flex-row gap-6">
+                    <!-- ฟอร์มเพิ่ม/แก้พนักงาน -->
+                    <div class="w-full md:w-1/3 bg-white p-4 rounded-lg shadow-sm border border-gray-200 h-fit">
+                        <h3 id="empFormTitle" class="font-bold text-gray-800 mb-4">✨ เพิ่มพนักงานใหม่</h3>
+                        <form onsubmit="window.saveEmployee(event)" class="space-y-3">
+                            <input type="hidden" id="editEmpId">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">ชื่อพนักงาน</label>
+                                <input type="text" id="editEmpName" required class="w-full border rounded p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">แผนก</label>
+                                <input type="text" id="editEmpDept" required class="w-full border rounded p-2 text-sm"
+                                    placeholder="เช่น IT, Apple">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">วันหยุดประจำสัปดาห์</label>
+                                <select id="editEmpOffDay" required class="w-full border rounded p-2 text-sm">
+                                    <option value="0">วันอาทิตย์</option>
+                                    <option value="1">วันจันทร์</option>
+                                    <option value="2">วันอังคาร</option>
+                                    <option value="3">วันพุธ</option>
+                                    <option value="4">วันพฤหัสบดี</option>
+                                    <option value="5">วันศุกร์</option>
+                                    <option value="6">วันเสาร์</option>
+                                </select>
+                            </div>
+                            <div class="pt-2 flex gap-2">
+                                <button type="submit" id="empSaveBtn"
+                                    class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium py-2 rounded">บันทึก</button>
+                                <button type="button" onclick="window.resetEmpForm()" id="empCancelBtn"
+                                    class="hidden flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 text-sm font-medium py-2 rounded">ยกเลิก</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- ตารางพนักงาน -->
+                    <div
+                        class="w-full md:w-2/3 bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden flex flex-col">
+                        <div class="overflow-y-auto max-h-[50vh] md:max-h-full">
+                            <table class="w-full text-sm text-left text-gray-600">
+                                <thead class="text-xs text-gray-700 uppercase bg-gray-100 sticky top-0 z-10">
+                                    <tr>
+                                        <th class="px-4 py-3">ชื่อ</th>
+                                        <th class="px-4 py-3">แผนก</th>
+                                        <th class="px-4 py-3">วันหยุด</th>
+                                        <th class="px-4 py-3 text-right">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminEmpTable" class="divide-y divide-gray-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 2: จัดการประวัติ PR -->
+                <div id="content_prTab" class="hidden absolute inset-0 p-6 overflow-y-auto">
+                    <div
+                        class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden flex flex-col h-full">
+                        <div class="p-3 bg-gray-50 border-b flex justify-between items-center text-sm">
+                            <span class="text-gray-600">แสดงผลตามวันที่เลือกในหน้าจอหลัก: <strong
+                                    id="adminPrDateShow"></strong></span>
+                        </div>
+                        <div class="overflow-y-auto flex-1">
+                            <table class="w-full text-sm text-left text-gray-600">
+                                <thead class="text-xs text-gray-700 uppercase bg-gray-100 sticky top-0 z-10">
+                                    <tr>
+                                        <th class="px-4 py-3">เวลา</th>
+                                        <th class="px-4 py-3">พนักงาน</th>
+                                        <th class="px-4 py-3">ประเภท</th>
+                                        <th class="px-4 py-3">ลิงก์</th>
+                                        <th class="px-4 py-3 text-right">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminPrTable" class="divide-y divide-gray-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Modal แก้ไขข้อมูล PR -->
+    <div id="editPrModal"
+        class="hidden fixed inset-0 bg-black bg-opacity-60 z-[70] flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md border-t-4 border-blue-500">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-bold text-gray-800">✏️ แก้ไขประวัติการโพสต์</h2>
+                <button onclick="window.closeEditPrModal()"
+                    class="text-gray-400 hover:text-gray-700 bg-gray-100 rounded-full w-8 h-8 flex items-center justify-center">✕</button>
+            </div>
+            <form onsubmit="window.saveEditPr(event)" class="space-y-4">
+                <input type="hidden" id="editPrId">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อพนักงาน</label>
+                    <select id="editPrEmpName" required
+                        class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-white"></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">ประเภทผลงาน</label>
+                    <div class="flex space-x-6 bg-gray-50 p-2 rounded-lg border border-gray-200">
+                        <label class="flex items-center cursor-pointer">
+                            <input type="radio" name="editPrType" value="โพสต์ทั่วไป"
+                                class="w-4 h-4 text-blue-600 border-gray-300 focus:ring-blue-500">
+                            <span class="ml-2 text-sm text-gray-700 font-medium">📝 โพสต์ทั่วไป</span>
+                        </label>
+                        <label class="flex items-center cursor-pointer">
+                            <input type="radio" name="editPrType" value="ไลฟ์สด"
+                                class="w-4 h-4 text-red-600 border-gray-300 focus:ring-red-500">
+                            <span class="ml-2 text-sm text-gray-700 font-medium">🎥 ไลฟ์สด</span>
+                        </label>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">ลิงก์โพสต์ PR</label>
+                    <input type="url" id="editPrLink" required
+                        class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="submit" id="editPrSaveBtn"
+                        class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 rounded-lg transition">บันทึกการแก้ไข</button>
+                    <button type="button" onclick="window.closeEditPrModal()"
+                        class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium py-2 rounded-lg transition">ยกเลิก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- ==============================
+         โค้ดส่วนเชื่อมต่อ Firebase และระบบ
+         ============================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        // นำเข้า query และ where เพื่อใช้ค้นหาและตรวจสอบข้อมูลแอดมินจากฐานข้อมูล
+        import { getFirestore, collection, addDoc, onSnapshot, getDocs, doc, deleteDoc, updateDoc, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // 1. นำ Firebase Config ของคุณมาวางที่นี่
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyDPlqhESdm2AYvQkpCUeIL_o522--bQ7oc",
+            authDomain: "to-day-public-relations.firebaseapp.com",
+            projectId: "to-day-public-relations",
+            storageBucket: "to-day-public-relations.firebasestorage.app",
+            messagingSenderId: "632672117951",
+            appId: "1:632672117951:web:b9b60f10afd2a61c50920a",
+            measurementId: "G-YDBCV6X52X"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // ==========================================
+        // 2. ตัวแปรเก็บข้อมูล
+        // ==========================================
+        let employees = [];
+        let allRecords = [];
+        let filteredRecords = []; // เก็บประวัติที่ถูกกรองตามวันที่
+        const daysThai = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+        const todayInt = new Date().getDay();
+        let isAdminLoggedIn = false;
+
+        // ==========================================
+        // 3. เริ่มต้นระบบการยืนยันตัวตน
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('currentDay').innerText = "วัน" + daysThai[todayInt];
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            document.getElementById('historyDateFilter').value = `${yyyy}-${mm}-${dd}`;
+
+            const initAuth = async () => {
+                try { await signInAnonymously(auth); }
+                catch (error) { console.error("Auth Error:", error); }
+            };
+            initAuth();
+        });
+
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                document.getElementById('realtimeIndicator').classList.remove('hidden');
+                const empCol = collection(db, 'employees');
+
+                try {
+                    const empSnapshot = await getDocs(empCol);
+                    // เปลี่ยนจากการเรียก seedDefaultEmployees เป็น seedDefaultData เพื่อสร้างข้อมูลแอดมินด้วย
+                    if (empSnapshot.empty) await seedDefaultData();
+                } catch (err) { console.error("เช็คข้อมูลล้มเหลว:", err); }
+
+                // โหลดพนักงาน Real-time
+                onSnapshot(empCol, (snapshot) => {
+                    employees = [];
+                    snapshot.forEach(doc => employees.push({ id: doc.id, ...doc.data() }));
+
+                    renderDropdown();
+                    renderWeeklyRosterUI();
+                    updateDashboard();
+                    if (isAdminLoggedIn) renderAdminEmpTable(); // อัปเดตตารางแอดมินด้วยถ้าเปิดอยู่
+                }, (error) => console.error("Error โหลดพนักงาน:", error));
+
+                // โหลดประวัติ Real-time
+                onSnapshot(collection(db, 'pr_records'), (snapshot) => {
+                    allRecords = [];
+                    snapshot.forEach(doc => allRecords.push({ id: doc.id, ...doc.data() }));
+                    allRecords.sort((a, b) => b.timestamp - a.timestamp);
+
+                    updateDashboard();
+                }, (error) => console.error("Error โหลดประวัติ:", error));
+            }
+        });
+
+        // ==========================================
+        // 4. ฟังก์ชันจัดการข้อมูลหน้าบ้าน (User)
+        // ==========================================
+        document.getElementById('prForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const empValue = document.getElementById('empName').value;
+            const link = document.getElementById('prLink').value;
+            const typeValue = document.querySelector('input[name="prType"]:checked').value;
+
+            if (!empValue || !link) return;
+            const [name, department] = empValue.split('|');
+            const now = new Date();
+
+            const data = {
+                name: name, department: department, link: link, type: typeValue,
+                timestamp: now.getTime(),
+                dateStr: now.toLocaleDateString('en-GB', { timeZone: 'Asia/Bangkok' }),
+                timeStr: now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' })
+            };
+
+            const btn = document.getElementById('submitBtn');
+            const status = document.getElementById('statusMsg');
+            btn.disabled = true; btn.innerHTML = '<div class="loader w-4 h-4 border-2 border-white rounded-full mr-2"></div> กำลังบันทึก...';
+            status.classList.remove('hidden'); status.innerText = '';
+
+            try {
+                await addDoc(collection(db, 'pr_records'), data);
+                document.getElementById('prForm').reset();
+                status.innerText = '✅ บันทึกสำเร็จ!';
+                status.className = 'mt-2 text-sm text-center font-medium text-green-600 block';
+            } catch (error) {
+                status.innerText = '❌ เกิดข้อผิดพลาด';
+                status.className = 'mt-2 text-sm text-center font-medium text-red-600 block';
+            } finally {
+                btn.disabled = false; btn.innerHTML = 'บันทึกข้อมูล';
+                setTimeout(() => status.classList.add('hidden'), 3000);
+            }
+        });
+
+        function updateDashboard() {
+            const todayStr = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Bangkok' });
+            let stats = {};
+            allRecords.filter(r => r.dateStr === todayStr).forEach(r => {
+                if (!stats[r.name]) stats[r.name] = { posts: 0, lives: 0 };
+                if (r.type === 'ไลฟ์สด') stats[r.name].lives++; else stats[r.name].posts++;
+            });
+            renderRoster(stats);
+            window.loadHistoryData();
+        }
+
+        window.loadHistoryData = function () {
+            const dateVal = document.getElementById('historyDateFilter').value;
+            if (!dateVal || allRecords.length === 0) {
+                filteredRecords = [];
+                renderHistory([]);
+                if (isAdminLoggedIn) renderAdminPrTable();
+                return;
+            }
+            const parts = dateVal.split('-');
+            const filterDateStr = `${parts[2]}/${parts[1]}/${parts[0]}`;
+
+            filteredRecords = allRecords.filter(r => r.dateStr === filterDateStr);
+            renderHistory(filteredRecords);
+
+            // ถ้าแอดมินเปิดอยู่ อัปเดตตารางแอดมินด้วย
+            if (isAdminLoggedIn) {
+                document.getElementById('adminPrDateShow').innerText = filterDateStr;
+                renderAdminPrTable();
+            }
+        }
+
+        async function seedDefaultData() {
+            // สร้างข้อมูลพนักงาน
+            const defaultEmps = [
+                { name: "ไอซ์", dept: "IT", offDay: 1 }, { name: "เมย์", dept: "IT", offDay: 3 },
+                { name: "เปี๊ยก", dept: "IT", offDay: 5 }, { name: "บีม", dept: "Apple", offDay: 1 }
+            ];
+            for (const emp of defaultEmps) await addDoc(collection(db, 'employees'), emp);
+
+            // สร้างข้อมูลแอดมินเริ่มต้นในฐานข้อมูล
+            const adminCol = collection(db, 'admins');
+            const adminSnap = await getDocs(adminCol);
+            if (adminSnap.empty) {
+                await addDoc(adminCol, { username: "200165", password: "200220" });
+            }
+        }
+
+        // ==========================================
+        // 5. ระบบ Admin (Login & Management)
+        // ==========================================
+        window.openLoginModal = () => document.getElementById('loginModal').classList.remove('hidden');
+        window.closeLoginModal = () => {
+            document.getElementById('loginModal').classList.add('hidden');
+            document.getElementById('loginError').classList.add('hidden');
+            document.getElementById('adminPass').value = '';
+        };
+
+        // ระบบ Login ดึงข้อมูลมาจาก Firebase
+        window.attemptLogin = async (e) => {
+            e.preventDefault();
+            const user = document.getElementById('adminUser').value;
+            const pass = document.getElementById('adminPass').value;
+            const btn = e.target.querySelector('button[type="submit"]');
+
+            btn.disabled = true;
+            btn.innerText = "กำลังตรวจสอบ...";
+            document.getElementById('loginError').classList.add('hidden');
+
+            try {
+                // ค้นหาใน Firestore คอลเล็กชัน 'admins'
+                const q = query(collection(db, 'admins'), where('username', '==', user), where('password', '==', pass));
+                const querySnapshot = await getDocs(q);
+
+                // ถ้ามีข้อมูลตรงกัน (ไม่ empty) แสดงว่ารหัสถูกต้อง
+                if (!querySnapshot.empty) {
+                    isAdminLoggedIn = true;
+                    window.closeLoginModal();
+                    openAdminModal();
+                } else {
+                    document.getElementById('loginError').classList.remove('hidden');
+                }
+            } catch (err) {
+                alert("❌ เกิดข้อผิดพลาดในการเชื่อมต่อ: " + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "เข้าสู่ระบบ";
+            }
+        };
+
+        function openAdminModal() {
+            document.getElementById('adminModal').classList.remove('hidden');
+            renderAdminEmpTable();
+            window.loadHistoryData(); // โหลดข้อมูล PR ให้ตรงกับวันที่เลือก
+        }
+
+        window.closeAdminModal = () => document.getElementById('adminModal').classList.add('hidden');
+
+        // สลับหน้าแท็บ Admin
+        window.switchAdminTab = (tabName) => {
+            document.getElementById('content_empTab').classList.add('hidden');
+            document.getElementById('content_prTab').classList.add('hidden');
+            document.getElementById('tabBtn_empTab').className = "py-3 px-4 text-sm focus:outline-none admin-tab-inactive";
+            document.getElementById('tabBtn_prTab').className = "py-3 px-4 text-sm focus:outline-none admin-tab-inactive";
+
+            document.getElementById(`content_${tabName}`).classList.remove('hidden');
+            document.getElementById(`tabBtn_${tabName}`).className = "py-3 px-4 text-sm focus:outline-none admin-tab-active";
+        };
+
+        // --- ระบบจัดการพนักงาน (เพิ่ม/แก้ไข/ลบ) ---
+        window.saveEmployee = async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editEmpId').value;
+            const name = document.getElementById('editEmpName').value;
+            const dept = document.getElementById('editEmpDept').value;
+            const offDay = parseInt(document.getElementById('editEmpOffDay').value);
+
+            const btn = document.getElementById('empSaveBtn');
+            btn.disabled = true; btn.innerText = "กำลังบันทึก...";
+
+            try {
+                if (id) {
+                    await updateDoc(doc(db, 'employees', id), { name, dept, offDay });
+                    alert("✅ แก้ไขข้อมูลพนักงานสำเร็จ");
+                } else {
+                    await addDoc(collection(db, 'employees'), { name, dept, offDay });
+                    alert("✅ เพิ่มพนักงานใหม่สำเร็จ");
+                }
+                window.resetEmpForm();
+            } catch (err) {
+                alert("❌ เกิดข้อผิดพลาด: " + err.message);
+            } finally {
+                btn.disabled = false; btn.innerText = "บันทึก";
+            }
+        };
+
+        window.editEmployee = (id) => {
+            const emp = employees.find(e => e.id === id);
+            if (!emp) return;
+            document.getElementById('editEmpId').value = emp.id;
+            document.getElementById('editEmpName').value = emp.name;
+            document.getElementById('editEmpDept').value = emp.dept;
+            document.getElementById('editEmpOffDay').value = emp.offDay;
+
+            document.getElementById('empFormTitle').innerText = "✏️ แก้ไขข้อมูลพนักงาน";
+            document.getElementById('empSaveBtn').innerText = "บันทึกการแก้ไข";
+            document.getElementById('empSaveBtn').classList.replace('bg-blue-600', 'bg-green-600');
+            document.getElementById('empSaveBtn').classList.replace('hover:bg-blue-700', 'hover:bg-green-700');
+            document.getElementById('empCancelBtn').classList.remove('hidden');
+        };
+
+        window.resetEmpForm = () => {
+            document.getElementById('editEmpId').value = '';
+            document.getElementById('editEmpName').value = '';
+            document.getElementById('editEmpDept').value = '';
+            document.getElementById('editEmpOffDay').value = '0';
+
+            document.getElementById('empFormTitle').innerText = "✨ เพิ่มพนักงานใหม่";
+            document.getElementById('empSaveBtn').innerText = "บันทึก";
+            document.getElementById('empSaveBtn').classList.replace('bg-green-600', 'bg-blue-600');
+            document.getElementById('empSaveBtn').classList.replace('hover:bg-green-700', 'hover:bg-blue-700');
+            document.getElementById('empCancelBtn').classList.add('hidden');
+        };
+
+        window.deleteEmployee = async (id, name) => {
+            if (!confirm(`⚠️ คุณแน่ใจหรือไม่ว่าต้องการลบพนักงาน "${name}"?\n(ประวัติการโพสต์เก่าของพนักงานจะไม่ถูกลบ)`)) return;
+            try {
+                await deleteDoc(doc(db, 'employees', id));
+            } catch (err) { alert("❌ เกิดข้อผิดพลาดในการลบ: " + err.message); }
+        };
+
+        // --- ระบบจัดการข้อมูล PR (แก้ไข/ลบ) ---
+        window.deletePrRecord = async (id) => {
+            if (!confirm(`⚠️ คุณแน่ใจหรือไม่ว่าต้องการลบรายการโพสต์นี้?\nข้อมูลจะหายไปถาวรและยอดจะลดลงทันที`)) return;
+            try {
+                await deleteDoc(doc(db, 'pr_records', id));
+            } catch (err) { alert("❌ เกิดข้อผิดพลาดในการลบ: " + err.message); }
+        };
+
+        window.editPrRecord = (id) => {
+            const record = allRecords.find(r => r.id === id);
+            if (!record) return;
+
+            document.getElementById('editPrId').value = record.id;
+            // เซ็ตชื่อพนักงานใน Dropdown ให้ตรงกับข้อมูลเดิม
+            document.getElementById('editPrEmpName').value = `${record.name}|${record.department}`;
+            document.getElementById('editPrLink').value = record.link;
+
+            // เซ็ตประเภท โพสต์/ไลฟ์สด
+            if (record.type === 'ไลฟ์สด') {
+                document.querySelector('input[name="editPrType"][value="ไลฟ์สด"]').checked = true;
+            } else {
+                document.querySelector('input[name="editPrType"][value="โพสต์ทั่วไป"]').checked = true;
+            }
+
+            document.getElementById('editPrModal').classList.remove('hidden');
+        };
+
+        window.closeEditPrModal = () => {
+            document.getElementById('editPrModal').classList.add('hidden');
+        };
+
+        window.saveEditPr = async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editPrId').value;
+            const empValue = document.getElementById('editPrEmpName').value;
+            const link = document.getElementById('editPrLink').value;
+            const type = document.querySelector('input[name="editPrType"]:checked').value;
+
+            if (!id || !empValue || !link) return;
+            const [name, department] = empValue.split('|');
+
+            const btn = document.getElementById('editPrSaveBtn');
+            btn.disabled = true; btn.innerText = "กำลังบันทึก...";
+
+            try {
+                await updateDoc(doc(db, 'pr_records', id), { name, department, type, link });
+                alert("✅ แก้ไขข้อมูลประวัติ PR สำเร็จ!");
+                window.closeEditPrModal();
+            } catch (err) {
+                alert("❌ เกิดข้อผิดพลาด: " + err.message);
+            } finally {
+                btn.disabled = false; btn.innerText = "บันทึกการแก้ไข";
+            }
+        };
+
+        // ==========================================
+        // 6. ฟังก์ชัน Render UI ต่างๆ
+        // ==========================================
+        function renderAdminEmpTable() {
+            const tbody = document.getElementById('adminEmpTable');
+            tbody.innerHTML = '';
+            employees.forEach(emp => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-gray-50";
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-medium text-gray-800">${emp.name}</td>
+                    <td class="px-4 py-3">${emp.dept}</td>
+                    <td class="px-4 py-3 text-sm">วัน${daysThai[emp.offDay]}</td>
+                    <td class="px-4 py-3 text-right space-x-2">
+                        <button onclick="window.editEmployee('${emp.id}')" class="text-blue-600 hover:bg-blue-50 px-2 py-1 rounded text-xs border border-blue-200">แก้ไข</button>
+                        <button onclick="window.deleteEmployee('${emp.id}', '${emp.name}')" class="text-red-600 hover:bg-red-50 px-2 py-1 rounded text-xs border border-red-200">ลบ</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderAdminPrTable() {
+            const tbody = document.getElementById('adminPrTable');
+            tbody.innerHTML = '';
+            if (filteredRecords.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-8 text-center text-gray-500">ไม่มีข้อมูลในวันที่เลือก</td></tr>';
+                return;
+            }
+            filteredRecords.forEach(r => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-gray-50";
+                const typeColor = r.type === 'ไลฟ์สด' ? 'text-red-600' : 'text-blue-600';
+                tr.innerHTML = `
+                    <td class="px-4 py-3 whitespace-nowrap text-xs text-gray-500">${r.timeStr} น.</td>
+                    <td class="px-4 py-3 leading-tight"><div class="font-medium text-gray-800">${r.name}</div><div class="text-[10px] text-gray-400">${r.department}</div></td>
+                    <td class="px-4 py-3 text-xs ${typeColor} font-medium">${r.type}</td>
+                    <td class="px-4 py-3 max-w-[150px] truncate"><a href="${r.link}" target="_blank" class="text-blue-500 hover:underline text-xs">ลิงก์ ↗</a></td>
+                    <td class="px-4 py-3 text-right">
+                        <div class="flex justify-end gap-1">
+                            <button onclick="window.editPrRecord('${r.id}')" class="text-blue-600 hover:bg-blue-50 px-2 py-1 rounded text-xs border border-blue-200">✏️ แก้ไข</button>
+                            <button onclick="window.deletePrRecord('${r.id}')" class="text-red-600 hover:bg-red-50 px-2 py-1 rounded text-xs border border-red-200">🗑️ ลบ</button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // --- Render ส่วนหน้าบ้าน (User) ปกติ ---
+        function renderDropdown() {
+            const select1 = document.getElementById('empName');
+            const select2 = document.getElementById('editPrEmpName'); // สำหรับฟอร์มแก้ไข
+
+            const defaultOption = '<option value="" disabled selected>-- เลือกชื่อ --</option>';
+            select1.innerHTML = defaultOption;
+            if (select2) select2.innerHTML = defaultOption;
+
+            const depts = [...new Set(employees.map(e => e.dept))];
+            depts.forEach(dept => {
+                const optgroup1 = document.createElement('optgroup');
+                optgroup1.label = `แผนก ${dept}`;
+
+                const optgroup2 = document.createElement('optgroup');
+                optgroup2.label = `แผนก ${dept}`;
+
+                employees.filter(e => e.dept === dept).forEach(emp => {
+                    const option1 = document.createElement('option');
+                    option1.value = `${emp.name}|${emp.dept}`;
+                    option1.textContent = `${emp.name} (${emp.dept})`;
+                    optgroup1.appendChild(option1);
+
+                    const option2 = option1.cloneNode(true);
+                    optgroup2.appendChild(option2);
+                });
+
+                select1.appendChild(optgroup1);
+                if (select2) select2.appendChild(optgroup2);
+            });
+        }
+
+        function renderHistory(records) {
+            const tbody = document.getElementById('historyTable');
+            tbody.innerHTML = '';
+            if (records.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-gray-500 bg-gray-50">ไม่มีข้อมูลการโพสต์ในวันที่เลือก</td></tr>';
+                return;
+            }
+            records.forEach(r => {
+                const tr = document.createElement('tr');
+                tr.className = 'bg-white hover:bg-gray-50 transition-colors duration-150';
+                const typeBadge = r.type === 'ไลฟ์สด' ? `<span class="px-2 py-0.5 text-[10px] rounded bg-red-100 text-red-800 font-medium border border-red-200">🎥 ไลฟ์</span>` : `<span class="px-2 py-0.5 text-[10px] rounded bg-blue-50 text-blue-700 border border-blue-200">📝 โพสต์</span>`;
+                tr.innerHTML = `
+                    <td class="px-3 py-2 whitespace-nowrap text-[11px] text-gray-500 font-mono">${r.dateStr}<br/>${r.timeStr} น.</td>
+                    <td class="px-3 py-2 leading-tight"><div class="font-medium text-gray-900 text-xs">${r.name}</div><div class="text-[10px] text-gray-400">${r.department}</div></td>
+                    <td class="px-3 py-2">${typeBadge}</td>
+                    <td class="px-3 py-2 max-w-[120px] truncate"><a href="${r.link}" target="_blank" class="text-blue-600 hover:text-blue-800 hover:underline font-medium text-xs bg-blue-50 px-2 py-1 rounded inline-block">เปิด ↗</a></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderRoster(todayStats) {
+            const container = document.getElementById('rosterContainer');
+            container.innerHTML = '';
+            if (employees.length === 0) return;
+            const depts = [...new Set(employees.map(e => e.dept))];
+            let html = '';
+            depts.forEach(dept => {
+                const deptEmps = employees.filter(e => e.dept === dept);
+                const workingEmps = deptEmps.filter(emp => emp.offDay !== todayInt);
+                const offEmps = deptEmps.filter(emp => emp.offDay === todayInt);
+                let deptTotalPosts = 0;
+                workingEmps.forEach(emp => deptTotalPosts += (todayStats[emp.name] ? todayStats[emp.name].posts : 0));
+                const deptTarget = 6;
+                let targetPerPerson = workingEmps.length > 0 ? Math.ceil(deptTarget / workingEmps.length) : 0;
+
+                html += `<div class="mb-4 bg-white p-3 rounded-xl border border-gray-100 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)]">
+                    <div class="flex justify-between items-center border-b border-gray-100 pb-2 mb-2">
+                        <h3 class="text-sm font-bold text-gray-800 flex items-center"><span class="w-2 h-2 rounded-full ${deptTotalPosts >= deptTarget ? 'bg-green-500' : 'bg-blue-500'} mr-2"></span>แผนก ${dept}</h3>
+                        <div class="text-[11px] font-bold ${deptTotalPosts >= deptTarget ? 'text-green-700 bg-green-100' : 'text-blue-700 bg-blue-100'} px-2 py-0.5 rounded-full border ${deptTotalPosts >= deptTarget ? 'border-green-200' : 'border-blue-200'}">รวม ${deptTotalPosts}/${deptTarget} โพสต์</div>
+                    </div>`;
+
+                if (workingEmps.length === 0) html += `<div class="text-xs text-gray-500 text-center py-2 bg-gray-50 rounded">ไม่มีพนักงานมาทำงานวันนี้</div>`;
+                else {
+                    html += `<div class="space-y-2">`;
+                    workingEmps.forEach(emp => {
+                        const stats = todayStats[emp.name] || { posts: 0, lives: 0 };
+                        const postCount = stats.posts; const liveCount = stats.lives;
+                        const percentage = Math.min((postCount / targetPerPerson) * 100, 100);
+                        let statusBadge, progressColor;
+                        if (postCount >= targetPerPerson) { statusBadge = `<span class="text-[10px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-bold">ครบเป้า!</span>`; progressColor = 'bg-gradient-to-r from-green-400 to-green-500'; }
+                        else { statusBadge = `<span class="text-[10px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">ขาด ${targetPerPerson - postCount}</span>`; progressColor = 'bg-blue-500'; }
+                        html += `
+                            <div class="p-2 rounded hover:bg-gray-50 transition-colors">
+                                <div class="flex justify-between items-center mb-1"><div class="font-medium text-gray-700 text-xs">${emp.name}</div><div class="flex space-x-1 items-center">${liveCount > 0 ? `<span class="text-[10px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded shadow-sm">🎥 ${liveCount}</span>` : ''}${statusBadge}</div></div>
+                                <div class="flex items-center space-x-2"><div class="flex-1 bg-gray-200 rounded-full h-1.5 overflow-hidden"><div class="${progressColor} h-1.5 rounded-full transition-all duration-700 ease-out" style="width: ${percentage}%"></div></div><div class="text-[10px] text-gray-500 font-medium w-6 text-right">${postCount}/${targetPerPerson}</div></div>
+                            </div>`;
+                    });
+                    html += `</div>`;
+                }
+                if (offEmps.length > 0) {
+                    html += `<div class="mt-2 pt-2 border-t border-dashed border-gray-100"><div class="flex flex-wrap gap-1">`;
+                    offEmps.forEach(emp => html += `<span class="text-[10px] bg-gray-100 text-gray-400 px-1.5 py-0.5 rounded">😴 ${emp.name}</span>`);
+                    html += `</div></div>`;
+                }
+                html += `</div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function renderWeeklyRosterUI() {
+            const container = document.getElementById('weeklyRosterContainer');
+            container.innerHTML = '';
+            [1, 2, 3, 4, 5, 6, 0].forEach(dayIndex => {
+                const offEmps = employees.filter(e => e.offDay === dayIndex);
+                let html = '';
+                if (offEmps.length > 0) {
+                    const names = offEmps.map(e => `${e.name} (${e.dept})`).join(', ');
+                    html = `<div class="flex justify-between p-2.5 bg-red-50 rounded-lg border border-red-100 items-center mb-2"><span class="font-medium whitespace-nowrap mr-4 text-gray-800">วัน${daysThai[dayIndex]}</span><span class="text-red-600 text-right text-xs bg-white px-2 py-1 rounded shadow-sm">${names}</span></div>`;
+                } else {
+                    html = `<div class="flex justify-between p-2.5 bg-green-50 rounded-lg border border-green-100 items-center mb-2"><span class="font-medium whitespace-nowrap mr-4 text-gray-800">วัน${daysThai[dayIndex]}</span><span class="text-green-600 text-xs">ทำงานครบทุกคน</span></div>`;
+                }
+                container.insertAdjacentHTML('beforeend', html);
+            });
+        }
+    </script>
+</body>
+
+</html>
